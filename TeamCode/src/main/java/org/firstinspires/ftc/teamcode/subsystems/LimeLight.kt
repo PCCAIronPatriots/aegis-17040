@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.subsystems.limelight
+package org.firstinspires.ftc.teamcode.subsystems
 
 import com.qualcomm.hardware.limelightvision.LLResult
 import com.qualcomm.hardware.limelightvision.LLResultTypes
@@ -9,10 +9,63 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.teamcode.Team
 
 class LimeLight {
+    companion object CameraConfig {
+        /**
+         * camera mounting "config" for limelight
+         * - will be useful later for tuning
+         */
+        const val CAMERA_FORWARD_IN = 5.0
+        const val CAMERA_SIDE_IN = 0.0
+        const val CAMERA_UP_IN = 10.0
+        const val CAMERA_ROLL_DEG = 0.0
+        const val CAMERA_PITCH_DEG = 0.0
+        const val CAMERA_YAW_DEG = 0.0
+    }
     private lateinit var limelight: Limelight3A
     private val pipelineIndex: Int = 0
     private val tagAssignments =
         mutableMapOf<Int, TargetGroup>()
+
+    enum class FieldSide { // Field sides
+        SCORING,
+        AUDIENCE,
+    }
+    data class GroupObservation(   // Average position of detected tags in robot space.
+        val group: TargetGroup,
+        val averageX: Double,
+        val averageY: Double,
+        val averageZ: Double,
+        val visibleTagIds: List<Int>,
+        val averageArea: Double,
+        val averageTx: Double,
+    )
+    enum class TargetGroup( // Cell groups
+        val alliance: Team,
+        val side: FieldSide
+    ) {
+        RED_SCORING(Team.RED, FieldSide.SCORING),
+        BLUE_SCORING(Team.BLUE, FieldSide.SCORING),
+        RED_AUDIENCE(Team.RED, FieldSide.AUDIENCE),
+        BLUE_AUDIENCE(Team.BLUE, FieldSide.AUDIENCE)
+    }
+    data class TagObservation( // info of EACH and EVERY tag
+        val id: Int,
+        val group: TargetGroup,
+        val x: Double,
+        val y: Double,
+        val z: Double,
+        val area: Double,
+        val tx: Double
+    )
+
+    data class VisionResult(
+        /**
+         *  EVERYTHING the limelight sees - Valid tag?, detected tag(s) info, cells
+         */
+        val valid: Boolean,
+        val tags: List<TagObservation>,
+        val groups: List<GroupObservation>
+    )
 
     fun start(hardwareMap: HardwareMap, telemetry: Telemetry) {
         limelight = hardwareMap.get(
@@ -48,6 +101,9 @@ class LimeLight {
     }
 
     private fun configureDefaultTags() {
+        /**
+         * Cell Assignment of tags according to their ID
+         */
         tagAssignments.clear()
         for (id in 30..33) {        // Red Scoring Tags: 30-33
             assignTag(id, TargetGroup.RED_SCORING)

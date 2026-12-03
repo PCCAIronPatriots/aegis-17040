@@ -4,6 +4,11 @@ import com.acmerobotics.dashboard.config.Config
 
 @Config
 object Constants {
+    /**
+     * Robot tuning constants
+     - change to achieve the best accuracy
+     * @JvmField variables are also modifiable in FTC Dashboard
+     */
     @JvmField var JoystickDeadZone = 0.05
     @JvmField var TriggerDeadZone = 0.05
     //const val IntakeLServo = 1.0
