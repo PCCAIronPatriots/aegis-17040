@@ -29,13 +29,13 @@ class ManualSubsystemControl : OpMode() {
     var turretEnabled = false
     var limeyEnabled = false
     /**
-     *  Gamepad Key Bindings
+     *  Gamepad Previous States (for edge detection toggle)
      */
-    val driveInitKey = gamepad1.dpad_up
-    val launchInitKey = gamepad1.dpad_left
-    val intakeInitKey = gamepad1.dpad_right
-    val turretInitKey = gamepad1.dpad_down
-    val limeyInitKey = gamepad1.y
+    private var prevDpadUp = false
+    private var prevDpadLeft = false
+    private var prevDpadRight = false
+    private var prevDpadDown = false
+    private var prevY = false
 
     fun initToggleTelemetry() {
         telemetry.addLine("DriveInitToggle: DpadUp")
@@ -49,7 +49,7 @@ class ManualSubsystemControl : OpMode() {
         telemetry.addLine("=================")
     }
 
-    fun enabledSubsystems() {
+    fun enabledSubsystemsTelemetry() {
         telemetry.addLine("DriveEnabled: $driveEnabled")
         telemetry.addLine("LauncherEnabled: $launchEnabled")
         telemetry.addLine("IntakeEnabled: $intakeEnabled")
@@ -67,15 +67,21 @@ class ManualSubsystemControl : OpMode() {
         /**
          * Choose Enabled Subsystems
          */
-        if (driveInitKey) driveEnabled = !intakeEnabled
-        if (intakeInitKey) intakeEnabled = !intakeEnabled
-        if (launchInitKey) launchEnabled = !launchEnabled
-        if (turretInitKey) turretEnabled = !turretEnabled
-        if (limeyInitKey) limeyEnabled = !limeyEnabled
+        if (gamepad1.dpad_up && !prevDpadUp) driveEnabled = !driveEnabled
+        if (gamepad1.dpad_left && !prevDpadLeft) launchEnabled = !launchEnabled
+        if (gamepad1.dpad_right && !prevDpadRight) intakeEnabled = !intakeEnabled
+        if (gamepad1.dpad_down && !prevDpadDown) turretEnabled = !turretEnabled
+        if (gamepad1.y && !prevY) limeyEnabled = !limeyEnabled
+
+        prevDpadUp = gamepad1.dpad_up
+        prevDpadLeft = gamepad1.dpad_left
+        prevDpadRight = gamepad1.dpad_right
+        prevDpadDown = gamepad1.dpad_down
+        prevY = gamepad1.y
+
         initToggleTelemetry()
         border()
-        enabledSubsystems()
-
+        enabledSubsystemsTelemetry()
     }
 
     override fun start() {
@@ -88,17 +94,21 @@ class ManualSubsystemControl : OpMode() {
         if (turretEnabled) turret.start(hardwareMap)
         if (limeyEnabled) limey.start(hardwareMap, telemetry)
     }
+
     override fun loop() {
         /**
          * Control Chosen Subsystems
          */
-        enabledSubsystems()
+        enabledSubsystemsTelemetry()
         if (driveEnabled) drive.loop(gamepad1, telemetry)
         if (intakeEnabled) intake.loop(gamepad1, telemetry)
         if (launchEnabled) launch.loop(gamepad1, telemetry)
-        if (turretEnabled && limeyEnabled) {
-            turret.loop(limey.getBestTarget(team)!!.averageTx, limey.getResult().valid)
-        }
         if (limeyEnabled) limey.loop(team, telemetry)
+        if (turretEnabled && limeyEnabled) {
+            limey.getBestTarget(team)?.let {
+                turret.loop(it.averageTx, isValid = true)
+            } ?: turret.loop(0.0, isValid = false)
+        }
+        if (turretEnabled) turret.telemetry(telemetry)
     }
 }

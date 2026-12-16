@@ -45,7 +45,9 @@ class NewRobot(val team: Team?) {
         intake.loop(gamepad1, telemetry)
         launch.loop(gamepad1, telemetry)
         lime.loop(team, telemetry)
-        turret.loop(lime.getBestTarget(team)!!.averageTx, lime.getResult().valid)
+        lime.getBestTarget(team)?.let {
+            turret.loop(it.averageTx, isValid = true)
+        } ?: turret.loop(0.0, isValid = false)
         telemetry.update()
     }
 

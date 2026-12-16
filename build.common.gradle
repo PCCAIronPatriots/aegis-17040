@@ -21,7 +21,7 @@ android {
 
     compileSdkVersion 35
 
-    signingConfigs {
+    signingConfigs { // googoogaga
         release {
             def apkStoreFile = System.getenv("APK_SIGNING_STORE_FILE")
             if (apkStoreFile != null) {

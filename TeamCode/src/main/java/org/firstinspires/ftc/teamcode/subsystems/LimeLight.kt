@@ -81,18 +81,30 @@ class LimeLight {
 
     fun loop(team: Team?, telemetry: Telemetry) {
         val result = getResult()
-        telemetry.addData("Valid", result.valid)
-        for (tag in result.tags) {
-            telemetry.addData(
-                "Tag ${tag.id}",
-                "${tag.group} | " +
-                        "X: %.2f Y: %.2f Z: %.2f".format(
-                            tag.x, tag.y, tag.z
-                        )
-            )
+        telemetry.addData("Limelight Valid", result.valid)
+
+        if (result.valid) {
+            val visibleTagIds = result.tags.joinToString(", ") { "${it.id} (${it.group})" }
+            telemetry.addData("Visible Tags", visibleTagIds)
+
+            for (groupObs in result.groups) {
+                telemetry.addData(
+                    "Group ${groupObs.group}",
+                    "Avg X: %.2f | Avg Y: %.2f | Avg Z: %.2f | Avg Tx: %.2f°".format(
+                        groupObs.averageX,
+                        groupObs.averageY,
+                        groupObs.averageZ,
+                        groupObs.averageTx
+                    )
+                )
+            }
+
+            val best = getBestTarget(alliance = team)
+            if (best != null) {
+                telemetry.addData("Best Target Group", best.group)
+                telemetry.addData("Best Avg Tx", "%.2f°".format(best.averageTx))
+            }
         }
-        val best = getBestTarget(alliance = team)
-        telemetry.addData("Best Group", best?.group)
         telemetry.update()
     }
 
@@ -148,10 +160,15 @@ class LimeLight {
             val tx = fiducial.targetXDegrees
             val id = fiducial.fiducialId
             val group = tagAssignments[id] ?: continue // Ignore tags that aren't assigned.
-            val pose = fiducial.targetPoseRobotSpace // Get the tag's pose relative to the robot.
-                ?: continue
-            val position = pose.getPosition() // Convert position to inches.
-                .toUnit(DistanceUnit.INCH)
+
+            // Prefer targetPoseRobotSpace; fallback to targetPoseCameraSpace if robot space is unconfigured (0,0,0)
+            val robotPos = fiducial.targetPoseRobotSpace?.getPosition()?.toUnit(DistanceUnit.INCH)
+            val position = if (robotPos != null && (robotPos.x != 0.0 || robotPos.y != 0.0 || robotPos.z != 0.0)) {
+                robotPos
+            } else {
+                fiducial.targetPoseCameraSpace?.getPosition()?.toUnit(DistanceUnit.INCH) ?: continue
+            }
+
             observations.add(
                 TagObservation(
                     id = id,
