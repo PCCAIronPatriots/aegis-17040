@@ -20,7 +20,7 @@ class NewRobot(val team: Team?) {
     var intake = Intake()
     var drive = Drive()
     var lime = LimeLight()
-    var turret =  Turret()
+    var turret = Turret()
 
     fun init(hardwareMap: HardwareMap, telemetry: Telemetry) {
         drive.start(hardwareMap, telemetry)
@@ -38,7 +38,6 @@ class NewRobot(val team: Team?) {
     fun start() {
         // placeholder
     }
-
 
     fun loop(gamepad1: Gamepad, telemetry: Telemetry) {
         drive.loop(gamepad1, telemetry)

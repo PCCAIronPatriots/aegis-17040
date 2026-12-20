@@ -8,51 +8,56 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import org.firstinspires.ftc.robotcore.external.Telemetry
 
 class Intake {
-    private lateinit var intakeMotor: DcMotor
-
-    //private lateinit var lIS: CRServo //lIS stands for left intake servo
-    private lateinit var rIS: CRServo //rIS is the same
+    private var intakeMotor: DcMotor? = null
+    private var rIS: CRServo? = null
+    var isAvailable = false
 
     /**
-     * Initializes the intake hardware components and sets their motor/servo directions.
+     * Initializes the intake hardware components safely.
      */
     fun init(hardwareMap: HardwareMap) {
-        intakeMotor = hardwareMap.get(DcMotor::class.java, "intakeMotor")
-        //lIS = hardwareMap.get(CRServo::class.java, "lIS")
-        rIS = hardwareMap.get(CRServo::class.java, "rIS")
+        try {
+            intakeMotor = hardwareMap.get(DcMotor::class.java, "intakeMotor")
+            intakeMotor?.direction = DcMotorSimple.Direction.FORWARD
 
-        intakeMotor.direction = DcMotorSimple.Direction.FORWARD
-        //lIS.direction = DcMotorSimple.Direction.REVERSE
-        rIS.direction = DcMotorSimple.Direction.FORWARD
+            rIS = hardwareMap.get(CRServo::class.java, "rIS")
+            rIS?.direction = DcMotorSimple.Direction.FORWARD
+
+            isAvailable = true
+        } catch (_: Exception) {
+            isAvailable = false
+        }
     }
 
     /**
      * Controls intake motor and servo power based on gamepad bumper inputs.
      */
     fun run(gamepad1: Gamepad) {
-        fun intakePower(power: Double) {
-            intakeMotor.power = (power)
-            //lIS.power = (Constants.intakeLServo * power)
-            rIS.power = (power)
+        if (!isAvailable) return
+        try {
+            val intakePower = if (gamepad1.left_bumper && !gamepad1.right_bumper) {
+                -1.0
+            } else if (gamepad1.right_bumper && !gamepad1.left_bumper) {
+                1.0
+            } else {
+                0.0
+            }
+            intakeMotor?.power = intakePower
+            rIS?.power = intakePower
+        } catch (_: Exception) {
+            isAvailable = false
         }
-
-
-
-        val intakePower = if (gamepad1.left_bumper && !gamepad1.right_bumper) {
-            -1.0
-        } else if (gamepad1.right_bumper && !gamepad1.left_bumper) {
-            1.0
-        } else {
-            0.0
-        }
-        intakePower(intakePower)
     }
 
     /**
      * Outputs current intake telemetry data.
      */
     fun telem(telemetry: Telemetry) {
-        telemetry.addData("IntakeMotorPower:", intakeMotor.power)
+        if (isAvailable && intakeMotor != null) {
+            telemetry.addData("IntakeMotorPower:", intakeMotor?.power)
+        } else {
+            telemetry.addData("Intake:", "OFFLINE")
+        }
     }
 
     fun start(hardwareMap: HardwareMap, telemetry: Telemetry) {

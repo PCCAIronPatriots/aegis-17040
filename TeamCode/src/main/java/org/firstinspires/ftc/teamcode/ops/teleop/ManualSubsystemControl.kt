@@ -86,29 +86,55 @@ class ManualSubsystemControl : OpMode() {
 
     override fun start() {
         /**
-         * Initialize Chosen Subsystems
+         * Initialize Chosen Subsystems safely (try-catch prevents crashing if a device is unavailable)
          */
-        if (driveEnabled) drive.start(hardwareMap, telemetry)
-        if (intakeEnabled) intake.start(hardwareMap, telemetry)
-        if (launchEnabled) launch.start(hardwareMap, telemetry)
-        if (turretEnabled) turret.start(hardwareMap)
-        if (limeyEnabled) limey.start(hardwareMap, telemetry)
+        if (driveEnabled) {
+            try { drive.start(hardwareMap, telemetry) } catch (e: Exception) { driveEnabled = false; telemetry.addData("Drive Error", e.message) }
+        }
+        if (intakeEnabled) {
+            try { intake.start(hardwareMap, telemetry) } catch (e: Exception) { intakeEnabled = false; telemetry.addData("Intake Error", e.message) }
+        }
+        if (launchEnabled) {
+            try { launch.start(hardwareMap, telemetry) } catch (e: Exception) { launchEnabled = false; telemetry.addData("Launch Error", e.message) }
+        }
+        if (turretEnabled) {
+            try { turret.start(hardwareMap) } catch (e: Exception) { turretEnabled = false; telemetry.addData("Turret Error", e.message) }
+        }
+        if (limeyEnabled) {
+            try { limey.start(hardwareMap, telemetry) } catch (e: Exception) { limeyEnabled = false; telemetry.addData("Limelight Error", e.message) }
+        }
     }
 
     override fun loop() {
         /**
-         * Control Chosen Subsystems
+         * Control Chosen Subsystems safely
          */
         enabledSubsystemsTelemetry()
-        if (driveEnabled) drive.loop(gamepad1, telemetry)
-        if (intakeEnabled) intake.loop(gamepad1, telemetry)
-        if (launchEnabled) launch.loop(gamepad1, telemetry)
-        if (limeyEnabled) limey.loop(team, telemetry)
-        if (turretEnabled && limeyEnabled) {
-            limey.getBestTarget(team)?.let {
-                turret.loop(it.averageTx, isValid = true)
-            } ?: turret.loop(0.0, isValid = false)
+
+        if (driveEnabled) {
+            try { drive.loop(gamepad1, telemetry) } catch (e: Exception) { driveEnabled = false; telemetry.addData("Drive Error", e.message) }
         }
-        if (turretEnabled) turret.telemetry(telemetry)
+        if (intakeEnabled) {
+            try { intake.loop(gamepad1, telemetry) } catch (e: Exception) { intakeEnabled = false; telemetry.addData("Intake Error", e.message) }
+        }
+        if (launchEnabled) {
+            try { launch.loop(gamepad1, telemetry) } catch (e: Exception) { launchEnabled = false; telemetry.addData("Launch Error", e.message) }
+        }
+        if (limeyEnabled) {
+            try { limey.loop(team, telemetry) } catch (e: Exception) { limeyEnabled = false; telemetry.addData("Limelight Error", e.message) }
+        }
+        if (turretEnabled && limeyEnabled) {
+            try {
+                limey.getBestTarget(team)?.let {
+                    turret.loop(it.averageTx, isValid = true)
+                } ?: turret.loop(0.0, isValid = false)
+            } catch (e: Exception) {
+                turretEnabled = false
+                telemetry.addData("Turret Loop Error", e.message)
+            }
+        }
+        if (turretEnabled) {
+            try { turret.telemetry(telemetry) } catch (_: Exception) {}
+        }
     }
 }

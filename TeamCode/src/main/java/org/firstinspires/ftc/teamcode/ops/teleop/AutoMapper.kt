@@ -15,6 +15,7 @@ class AutoMapper : OpMode() {
     private var lastX = false
     private val storedPoses = mutableListOf<Pose>()
     private var lastA = false
+    private var lastB = false
     private var lastY = false
     private var writeFile = false
 
@@ -51,6 +52,12 @@ class AutoMapper : OpMode() {
         }
         lastA = currentA
 
+        val currentB = gamepad1.b // zero out coordinates
+        if (currentB && !lastB) {
+            follower.setPose(Pose(0.0, 0.0, 0.0))
+        }
+        lastB = currentB
+
         if (driveOrHoldEnabled) { // robot control
             ManualDrive.driveOrHold(
                 follower,
@@ -60,13 +67,10 @@ class AutoMapper : OpMode() {
             )
         }
 
-        if (!driveOrHoldEnabled && gamepad1.b) {
-                follower.setPose(Pose(0.0, 0.0, 0.0))
-        }
         follower.update()
         telemetry.addLine("Add Pose: A")
+        telemetry.addLine("Zero Coordinates (0,0,0): B")
         telemetry.addLine("Enable Driving: X")
-        telemetry.addLine("Zero Robot on Field: B")
         telemetry.addLine("Enable Pose Storing: Y")
         telemetry.addLine()
         telemetry.addData("DriveOrHold: ", driveOrHoldEnabled)

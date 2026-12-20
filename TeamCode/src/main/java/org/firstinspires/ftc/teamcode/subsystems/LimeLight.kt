@@ -25,6 +25,7 @@ class LimeLight {
     private val pipelineIndex: Int = 0
     private val tagAssignments =
         mutableMapOf<Int, TargetGroup>()
+    var isAvailable = false
 
     enum class FieldSide { // Field sides
         SCORING,
@@ -68,48 +69,63 @@ class LimeLight {
     )
 
     fun start(hardwareMap: HardwareMap, telemetry: Telemetry) {
-        limelight = hardwareMap.get(
-            Limelight3A::class.java,
-            "limelight"
-        )
+        try {
+            limelight = hardwareMap.get(
+                Limelight3A::class.java,
+                "limelight"
+            )
 
-        configureDefaultTags()
-        limelight.pipelineSwitch(pipelineIndex)
-        limelight.start()
-
+            configureDefaultTags()
+            limelight.pipelineSwitch(pipelineIndex)
+            limelight.start()
+            isAvailable = true
+        } catch (_: Exception) {
+            isAvailable = false
+        }
     }
 
     fun loop(team: Team?, telemetry: Telemetry) {
-        val result = getResult()
-        telemetry.addData("Limelight Valid", result.valid)
-
-        if (result.valid) {
-            val visibleTagIds = result.tags.joinToString(", ") { "${it.id} (${it.group})" }
-            telemetry.addData("Visible Tags", visibleTagIds)
-
-            for (groupObs in result.groups) {
-                telemetry.addData(
-                    "Group ${groupObs.group}",
-                    "Avg X: %.2f | Avg Y: %.2f | Avg Z: %.2f | Avg Tx: %.2f°".format(
-                        groupObs.averageX,
-                        groupObs.averageY,
-                        groupObs.averageZ,
-                        groupObs.averageTx
-                    )
-                )
-            }
-
-            val best = getBestTarget(alliance = team)
-            if (best != null) {
-                telemetry.addData("Best Target Group", best.group)
-                telemetry.addData("Best Avg Tx", "%.2f°".format(best.averageTx))
-            }
+        if (!isAvailable) {
+            telemetry.addData("Limelight", "OFFLINE")
+            telemetry.update()
+            return
         }
-        telemetry.update()
+        try {
+            val result = getResult()
+            telemetry.addData("Limelight Valid", result.valid)
+
+            if (result.valid) {
+                val visibleTagIds = result.tags.joinToString(", ") { "${it.id} (${it.group})" }
+                telemetry.addData("Visible Tags", visibleTagIds)
+
+                for (groupObs in result.groups) {
+                    telemetry.addData(
+                        "Group ${groupObs.group}",
+                        "Avg X: %.2f | Avg Y: %.2f | Avg Z: %.2f | Avg Tx: %.2f°".format(
+                            groupObs.averageX,
+                            groupObs.averageY,
+                            groupObs.averageZ,
+                            groupObs.averageTx
+                        )
+                    )
+                }
+
+                val best = getBestTarget(alliance = team)
+                if (best != null) {
+                    telemetry.addData("Best Target Group", best.group)
+                    telemetry.addData("Best Avg Tx", "%.2f°".format(best.averageTx))
+                }
+            }
+            telemetry.update()
+        } catch (_: Exception) {
+            isAvailable = false
+        }
     }
 
     fun stop() {
-        limelight.stop()
+        if (isAvailable && ::limelight.isInitialized) {
+            try { limelight.stop() } catch (_: Exception) {}
+        }
     }
 
     private fun configureDefaultTags() {
